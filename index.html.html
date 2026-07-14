@@ -1,0 +1,342 @@
+<!-- Customer 360 — AI Unified Customer View Prototype -->
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --panel-2: #1e222b;
+    --border: #2a2f3a;
+    --text: #e8eaed;
+    --muted: #8b93a3;
+    --accent: #6c8cff;
+    --accent-2: #7ee8b8;
+    --danger: #ff6b6b;
+    --warn: #ffb85c;
+    --good: #57d38c;
+    --radius: 10px;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  .c360 { background: var(--bg); color: var(--text); min-height: 100%; padding: 20px; }
+  .c360-header { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:18px; flex-wrap:wrap; gap:8px;}
+  .c360-header h1 { font-size: 19px; margin:0; font-weight:700; letter-spacing:-0.2px;}
+  .c360-header p { margin:2px 0 0; color:var(--muted); font-size:12.5px;}
+  .c360-layout { display:grid; grid-template-columns: 230px 1fr; gap:16px; align-items:start;}
+  @media (max-width: 760px){ .c360-layout{ grid-template-columns: 1fr; } }
+
+  .cust-list { background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:8px; }
+  .cust-item { padding:10px 12px; border-radius:8px; cursor:pointer; margin-bottom:4px; transition: background .15s; }
+  .cust-item:hover { background: var(--panel-2); }
+  .cust-item.active { background: rgba(108,140,255,0.15); border:1px solid rgba(108,140,255,0.4);}
+  .cust-item .name { font-weight:600; font-size:13.5px; }
+  .cust-item .meta { color:var(--muted); font-size:11.5px; margin-top:2px;}
+
+  .main-panel { display:flex; flex-direction:column; gap:14px; }
+  .sources-grid { display:grid; grid-template-columns: repeat(2, 1fr); gap:12px; }
+  @media (max-width: 560px){ .sources-grid{ grid-template-columns: 1fr; } }
+  .source-card { background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:12px 14px; font-size:12.5px; }
+  .source-card h3 { margin:0 0 8px; font-size:12px; text-transform:uppercase; letter-spacing:0.6px; color:var(--accent); display:flex; align-items:center; gap:6px;}
+  .source-card .row { display:flex; justify-content:space-between; padding:3px 0; color:var(--text); border-bottom:1px dashed rgba(255,255,255,0.06); }
+  .source-card .row span:first-child { color:var(--muted); }
+  .source-card ul { margin:4px 0 0; padding-left:16px; }
+  .source-card li { margin-bottom:6px; line-height:1.4; }
+  .tag { display:inline-block; padding:1px 7px; border-radius:20px; font-size:10.5px; font-weight:600; margin-left:6px;}
+  .tag.open{ background:rgba(255,184,92,0.18); color:var(--warn); }
+  .tag.resolved{ background:rgba(87,211,140,0.18); color:var(--good); }
+  .tag.neg{ background:rgba(255,107,107,0.18); color:var(--danger); }
+  .tag.pos{ background:rgba(87,211,140,0.18); color:var(--good); }
+  .tag.neu{ background:rgba(139,147,163,0.18); color:var(--muted); }
+
+  .generate-btn { background: linear-gradient(90deg, var(--accent), #8f6cff); border:none; color:white; font-weight:600; font-size:13.5px; padding:11px 18px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:8px; align-self:flex-start; }
+  .generate-btn:disabled { opacity:0.6; cursor:default; }
+  .generate-btn:hover:not(:disabled){ filter:brightness(1.08); }
+
+  .spinner { width:14px; height:14px; border:2px solid rgba(255,255,255,0.4); border-top-color:#fff; border-radius:50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg);} }
+
+  .ai-output { background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:18px; font-size:13px; }
+  .ai-output h2 { margin:0 0 10px; font-size:14px; }
+  .ai-section { margin-bottom:16px; }
+  .ai-section h4 { margin:0 0 6px; font-size:11.5px; text-transform:uppercase; letter-spacing:0.6px; color:var(--muted); }
+  .signal-row { display:flex; gap:8px; align-items:flex-start; padding:7px 0; border-bottom:1px solid rgba(255,255,255,0.05); }
+  .signal-row:last-child{ border-bottom:none; }
+  .dot { width:8px; height:8px; border-radius:50%; margin-top:5px; flex-shrink:0; }
+  .dot.risk{ background:var(--danger); }
+  .dot.opp{ background:var(--good); }
+  .nba-box { background: rgba(108,140,255,0.1); border:1px solid rgba(108,140,255,0.35); border-radius:8px; padding:12px 14px; font-size:13px; }
+  .error-box { background: rgba(255,107,107,0.1); border:1px solid rgba(255,107,107,0.35); color:var(--danger); border-radius:8px; padding:12px 14px; font-size:12.5px; }
+  .placeholder { color:var(--muted); font-size:12.5px; text-align:center; padding:30px 10px; }
+  .mode-badge { display:inline-flex; align-items:center; gap:6px; font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; padding:3px 9px; border-radius:20px; margin-left:10px; vertical-align:middle; }
+  .mode-badge.live { background:rgba(87,211,140,0.15); color:var(--good); border:1px solid rgba(87,211,140,0.35); }
+  .mode-badge.sample { background:rgba(255,184,92,0.15); color:var(--warn); border:1px solid rgba(255,184,92,0.35); }
+  .access-note { font-size:11.5px; color:var(--muted); background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:8px 12px; margin-bottom:14px; line-height:1.5; }
+</style>
+
+<div class="c360" id="app">
+  <div class="c360-header">
+    <div>
+      <h1>Customer 360 — Unified Account View</h1>
+      <p>Consolidates CRM, Support, Slack &amp; Product Usage data into one AI-generated account brief · Task 2 prototype</p>
+    </div>
+  </div>
+  <div class="access-note">
+    ℹ️ This demo calls the Claude API live for a real, non-hardcoded AI synthesis. If the live call isn't reachable in your current environment (e.g. no API access from this host), it falls back to a pre-generated sample output for the same account, clearly labeled <span class="mode-badge sample" style="margin-left:2px;">Sample</span> so it's never misleading about what's live vs. precomputed.
+  </div>
+  <div class="c360-layout">
+    <div class="cust-list" id="custList"></div>
+    <div class="main-panel">
+      <div class="sources-grid" id="sourcesGrid"></div>
+      <button class="generate-btn" id="genBtn">Generate Unified Customer View</button>
+      <div id="aiOutput"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const DATA = {
+    "acme": {
+      name: "Acme Robotics Pvt Ltd",
+      crm: { source: "Zoho CRM", plan: "Growth Plan", mrr: "₹1,85,000/mo", owner: "Rhea Kapoor (AM)", stage: "Renewal — due in 21 days", healthScore: "72/100" },
+      support: [
+        { subj: "API rate limit errors during payroll run", status: "open", sentiment: "neg" },
+        { subj: "Request: bulk export of vendor payments", status: "resolved", sentiment: "neu" },
+        { subj: "Confusion over multi-entity approval matrix", status: "open", sentiment: "neg" },
+      ],
+      slack: [
+        "#cs-accounts: 'Acme's finance lead mentioned in QBR they're evaluating a competitor for the multi-entity use case.'",
+        "#support-escalations: 'Second rate-limit ticket this month from Acme — same root cause, engineering flagged.'",
+      ],
+      email: [
+        "From: Finance Lead, Acme — 'We need the multi-entity approval issue fixed before we can commit to renewal at current pricing.'",
+      ],
+      usage: { activeUsers: "34 / 40 seats", lastLogin: "Today", featureAdoption: "Core AP: 88% · Multi-entity: 21% · Reporting: 40%" }
+    },
+    "brightline": {
+      name: "Brightline Logistics",
+      crm: { source: "Zoho CRM", plan: "Scale Plan", mrr: "₹4,10,000/mo", owner: "Karan Mehta (AM)", stage: "Active — no renewal in next 90 days", healthScore: "91/100" },
+      support: [
+        { subj: "Onboarding new subsidiary to the account", status: "resolved", sentiment: "pos" },
+        { subj: "Question on API webhook for reconciliation", status: "resolved", sentiment: "neu" },
+      ],
+      slack: [
+        "#cs-accounts: 'Brightline's ops head asked about our upcoming AI expense-categorization feature — sounded very interested.'",
+        "#partnerships: 'Brightline referred us to a sister logistics company last week.'",
+      ],
+      email: [
+        "From: Ops Head, Brightline — 'Loving the new dashboard. Any timeline on the expense auto-categorization beta?'",
+      ],
+      usage: { activeUsers: "112 / 120 seats", lastLogin: "2 hours ago", featureAdoption: "Core AP: 95% · Multi-entity: 80% · Reporting: 76%" }
+    },
+    "nimbus": {
+      name: "Nimbus Retail Co.",
+      crm: { source: "Zoho CRM", plan: "Starter Plan", mrr: "₹62,000/mo", owner: "Sana Iyer (AM)", stage: "Active — upgrade conversation open", healthScore: "58/100" },
+      support: [
+        { subj: "Login failures for 3 finance team members", status: "open", sentiment: "neg" },
+        { subj: "How to add a new department budget", status: "resolved", sentiment: "neu" },
+        { subj: "Invoice sync delay with accounting software", status: "open", sentiment: "neg" },
+      ],
+      slack: [
+        "#support-escalations: 'Nimbus login issue unresolved for 4 days — customer following up daily.'",
+        "#cs-accounts: 'Nimbus champion (finance manager) is on leave for 2 weeks — flagging in case anything is time-sensitive.'",
+      ],
+      email: [
+        "From: Nimbus IT Admin — 'This is the second week our finance team can't log in reliably. Getting hard to justify internally.'",
+      ],
+      usage: { activeUsers: "9 / 25 seats", lastLogin: "6 days ago", featureAdoption: "Core AP: 40% · Multi-entity: 0% · Reporting: 12%" }
+    }
+  };
+
+  const FALLBACK = {
+    "acme": {
+      summary: "Acme is a healthy-revenue but at-risk renewal: the multi-entity approval workflow is causing repeated technical friction, and the finance lead has explicitly tied renewal at current pricing to that issue being fixed.",
+      risks: [
+        "Finance lead has conditioned renewal-at-current-pricing on the multi-entity approval bug being resolved",
+        "Second rate-limit ticket this month suggests an unresolved recurring root cause, not a one-off",
+        "Slack signals active competitive evaluation for the multi-entity use case"
+      ],
+      opportunities: [
+        "Low multi-entity feature adoption (21%) means a fix could unlock meaningfully higher usage, not just retention"
+      ],
+      next_best_action: "Get engineering to commit to a fix date for the multi-entity approval matrix this week, and have the AM proactively share that date with the finance lead before the 21-day renewal deadline, rather than waiting for them to ask again."
+    },
+    "brightline": {
+      summary: "Brightline is a high-health, expansion-ready account with strong usage, positive sentiment, and an inbound referral already in motion — the main opportunity is capturing stated interest in the upcoming AI expense-categorization feature.",
+      risks: [
+        "No material risks flagged; account is stable with no renewal in the next 90 days"
+      ],
+      opportunities: [
+        "Ops head has directly asked about the expense auto-categorization beta — a warm, time-sensitive upsell opening",
+        "An inbound referral to a sister logistics company is already in progress and could become a new-logo opportunity",
+        "High feature adoption across the board (80%+ multi-entity) supports a case for a plan upgrade conversation"
+      ],
+      next_best_action: "Loop the ops head into the expense auto-categorization beta this week while their interest is fresh, and use that conversation to also open the referral and expansion discussion in one touchpoint."
+    },
+    "nimbus": {
+      summary: "Nimbus is a low-adoption, at-risk account with an unresolved login outage affecting its finance team and a champion about to go on leave, both of which raise urgency ahead of any upgrade conversation.",
+      risks: [
+        "Login failures unresolved for 4+ days are actively eroding trust, per direct customer follow-up",
+        "Champion (finance manager) going on leave for 2 weeks removes the internal advocate during a sensitive period",
+        "Seat utilization (9/25) and low feature adoption suggest weak stickiness heading into any upgrade discussion"
+      ],
+      opportunities: [
+        "A fast, visible fix on the login issue could meaningfully rebuild goodwill given how directly the customer has been raising it"
+      ],
+      next_best_action: "Escalate the login bug to engineering as P1 today and personally update the IT admin before the champion goes on leave, so there's no communication gap during the 2-week absence.",
+    }
+  };
+
+  let current = "acme";
+
+  function renderList(){
+    const el = document.getElementById("custList");
+    el.innerHTML = Object.keys(DATA).map(k => {
+      const d = DATA[k];
+      return `<div class="cust-item ${k===current?'active':''}" data-key="${k}">
+        <div class="name">${d.name}</div>
+        <div class="meta">${d.crm.plan} · Health ${d.crm.healthScore}</div>
+      </div>`;
+    }).join("");
+    el.querySelectorAll(".cust-item").forEach(node => {
+      node.addEventListener("click", () => { current = node.dataset.key; renderList(); renderSources(); clearOutput(); });
+    });
+  }
+
+  function tagClass(s){ return s === "open" ? "open" : "resolved"; }
+  function sentClass(s){ return s === "neg" ? "neg" : (s === "pos" ? "pos" : "neu"); }
+
+  function renderSources(){
+    const d = DATA[current];
+    const el = document.getElementById("sourcesGrid");
+    el.innerHTML = `
+      <div class="source-card">
+        <h3>① CRM — ${d.crm.source}</h3>
+        <div class="row"><span>Plan</span><span>${d.crm.plan}</span></div>
+        <div class="row"><span>MRR</span><span>${d.crm.mrr}</span></div>
+        <div class="row"><span>Owner</span><span>${d.crm.owner}</span></div>
+        <div class="row"><span>Stage</span><span>${d.crm.stage}</span></div>
+        <div class="row"><span>Health Score</span><span>${d.crm.healthScore}</span></div>
+      </div>
+      <div class="source-card">
+        <h3>② Support Tickets</h3>
+        <ul>${d.support.map(t => `<li>${t.subj} <span class="tag ${tagClass(t.status)}">${t.status}</span><span class="tag ${sentClass(t.sentiment)}">${t.sentiment}</span></li>`).join("")}</ul>
+      </div>
+      <div class="source-card">
+        <h3>③ Slack — Internal Notes</h3>
+        <ul>${d.slack.map(s => `<li>${s}</li>`).join("")}</ul>
+      </div>
+      <div class="source-card">
+        <h3>④ Email Threads</h3>
+        <ul>${d.email.map(s => `<li>${s}</li>`).join("")}</ul>
+      </div>
+      <div class="source-card" style="grid-column: 1 / -1;">
+        <h3>⑤ Product Usage</h3>
+        <div class="row"><span>Active Users</span><span>${d.usage.activeUsers}</span></div>
+        <div class="row"><span>Last Login</span><span>${d.usage.lastLogin}</span></div>
+        <div class="row"><span>Feature Adoption</span><span>${d.usage.featureAdoption}</span></div>
+      </div>
+    `;
+  }
+
+  function clearOutput(){
+    document.getElementById("aiOutput").innerHTML = `<div class="ai-output"><div class="placeholder">Click "Generate Unified Customer View" to have AI synthesize the sources above into a summary, risk/opportunity signals, and a recommended next action.</div></div>`;
+  }
+
+  function renderLoading(){
+    document.getElementById("aiOutput").innerHTML = `<div class="ai-output"><div class="placeholder"><span class="spinner" style="display:inline-block; vertical-align:middle; margin-right:8px;"></span>Synthesizing account context…</div></div>`;
+  }
+
+  function renderError(msg){
+    document.getElementById("aiOutput").innerHTML = `<div class="ai-output"><div class="error-box">Couldn't generate the AI view: ${msg}</div></div>`;
+  }
+
+  function renderResult(r, mode){
+    const el = document.getElementById("aiOutput");
+    const risks = (r.risks || []).map(x => `<div class="signal-row"><div class="dot risk"></div><div>${x}</div></div>`).join("");
+    const opps = (r.opportunities || []).map(x => `<div class="signal-row"><div class="dot opp"></div><div>${x}</div></div>`).join("");
+    const badge = mode === "live"
+      ? `<span class="mode-badge live">● Live AI</span>`
+      : `<span class="mode-badge sample">Sample output</span>`;
+    el.innerHTML = `
+      <div class="ai-output">
+        <h2>AI-Generated Account Brief — ${DATA[current].name} ${badge}</h2>
+        <div class="ai-section">
+          <h4>Summary</h4>
+          <div>${r.summary || ""}</div>
+        </div>
+        <div class="ai-section">
+          <h4>Risks</h4>
+          ${risks || "<div class='placeholder' style='padding:6px 0;'>None flagged</div>"}
+        </div>
+        <div class="ai-section">
+          <h4>Opportunities</h4>
+          ${opps || "<div class='placeholder' style='padding:6px 0;'>None flagged</div>"}
+        </div>
+        <div class="ai-section">
+          <h4>Recommended Next Best Action</h4>
+          <div class="nba-box">${r.next_best_action || ""}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function buildPrompt(d){
+    return `You are a Customer Success analyst. Given the raw account data below from 4 different internal systems, produce a unified account brief.
+
+CRM (Zoho): ${JSON.stringify(d.crm)}
+Support Tickets: ${JSON.stringify(d.support)}
+Slack internal notes: ${JSON.stringify(d.slack)}
+Customer email excerpts: ${JSON.stringify(d.email)}
+Product usage: ${JSON.stringify(d.usage)}
+
+Respond with ONLY a raw JSON object (no markdown fences, no preamble) in exactly this shape:
+{
+  "summary": "2-3 sentence plain-English summary of where this account stands right now",
+  "risks": ["short risk 1", "short risk 2"],
+  "opportunities": ["short opportunity 1"],
+  "next_best_action": "one specific, concrete recommended action for the account owner to take this week, with reasoning"
+}`;
+  }
+
+  async function generate(){
+    const btn = document.getElementById("genBtn");
+    btn.disabled = true;
+    renderLoading();
+    try {
+      const d = DATA[current];
+      const resp = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "claude-sonnet-4-6",
+          max_tokens: 1000,
+          messages: [ { role: "user", content: buildPrompt(d) } ]
+        })
+      });
+      const data = await resp.json();
+      if (data.error) throw new Error(data.error.message || "API error");
+      const textBlocks = (data.content || []).filter(b => b.type === "text").map(b => b.text).join("\n");
+      if (!textBlocks) throw new Error("empty response");
+      let clean = textBlocks.trim().replace(/^```json/i, "").replace(/^```/,"").replace(/```$/,"").trim();
+      const parsed = JSON.parse(clean);
+      renderResult(parsed, "live");
+    } catch (e) {
+      // Live call isn't reachable outside the Claude.ai artifact environment (no login/API key on a public host).
+      // Fall back to a pre-generated sample output for this account so the demo always works for reviewers,
+      // clearly labeled as sample rather than pretending it's a live call.
+      const fallback = FALLBACK[current];
+      if (fallback) {
+        renderResult(fallback, "sample");
+      } else {
+        renderError(e.message || String(e));
+      }
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  document.getElementById("genBtn").addEventListener("click", generate);
+  renderList();
+  renderSources();
+  clearOutput();
+})();
+</script>
